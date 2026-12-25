@@ -4,8 +4,9 @@ A 3D campus navigator for TU Dresden. Type a room number and see where the room 
 
 ## What it does
 
-- **Find a room:** search for e.g. `APB 2031`. The map flies to the building, opens the right floor and highlights the room.
+- **Find a room:** start typing, e.g. `APBE`, and pick a room from the list. The map flies to the building, opens the right floor and the room blinks until you cancel the search with ✕.
 - **98 buildings, 340 floors, about 12,000 rooms** from the TU Dresden Campus Navigator.
+- **Share a room:** open a room and press **Share** to get a link that opens the app at that room, e.g. `http://localhost:5181/#room=APB-2031`.
 - **Directions:** walking route from a building, a stop, a spot on the map or your own location, up to the right floor.
 - **3D map of Dresden:** real building shapes, streets, trees and the Elbe, in four seasons and different weather.
 
