@@ -1,0 +1,14 @@
+{
+  "name": "tu-campus-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3D campus navigator for TU Dresden: find any room on a 3D map of Dresden",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs"
+  },
+  "dependencies": {
+    "earcut": "^3.2.4",
+    "three": "^0.187.0"
+  }
+}

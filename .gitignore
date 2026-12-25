@@ -1,0 +1,10 @@
+# dependencies (reinstalled with: npm install)
+node_modules/
+
+# local editor and tool settings (hidden folders), except GitHub's own
+.*/
+!.github/
+
+# OS clutter
+.DS_Store
+Thumbs.db
