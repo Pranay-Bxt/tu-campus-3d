@@ -4,6 +4,8 @@ A 3D campus navigator for TU Dresden. Type a room number and see where the room 
 
 **Open it here: https://tu-campus-3d.vercel.app**
 
+![3D map of the TU Dresden campus in autumn](docs/map.webp)
+
 ## Why I made this
 
 This is a personal project. In my first year at TU Dresden, finding my classrooms was a real pain. The university's campus navigator felt outdated and hard to use, and it only showed me flat floor plans. I can't read a floor plan when I'm late and running to class.
@@ -19,6 +21,10 @@ It's now the easiest way for me to find a room. I don't even open the old naviga
 - **Share a room:** open a room and press **Share** to get a link that opens the app at that room, e.g. `https://tu-campus-3d.vercel.app/#room=APB-2031`.
 - **Directions:** walking route from a room, a building, a stop, a spot on the map or your own location, up to the right floor.
 - **3D map of Dresden:** 44,931 buildings with their real outlines (about 4,600 of them with official 3D shapes), streets, trees and the Elbe, in four seasons and different weather.
+
+![Room APB E023 highlighted in green inside the Andreas-Pfitzmann-Bau](docs/room.webp)
+
+![Walking directions to a room, drawn on the map](docs/directions.webp)
 
 ## Start it
 
