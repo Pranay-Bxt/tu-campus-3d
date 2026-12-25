@@ -21,6 +21,10 @@ npm start
 
 Then open http://localhost:5181. `npm install` is only needed the first time.
 
+## Put it online
+
+`npm run build` collects everything the website needs in the `dist` folder. [Vercel](https://vercel.com) reads `vercel.json`, runs this by itself after every `git push` and puts the result online.
+
 ## Controls
 
 | Action | How |
