@@ -40,7 +40,7 @@ http.createServer((req, res) => {
     fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
   });
 }).listen(PORT, HOST, () => {
-  console.log(`TU Campus 3D is running.`);
+  console.log(`TUD Campus 3D is running.`);
   console.log(`  On this computer:    http://localhost:${PORT}`);
   if (HOST === '127.0.0.1' || HOST === 'localhost') { console.log('  (only this computer can open it: HOST is set to localhost)'); return; }
   // Tailscale gives every device an address in 100.64.0.0/10

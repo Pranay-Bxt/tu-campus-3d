@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TU Campus 3D</title>
+<title>TUD Campus 3D</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
@@ -60,7 +60,7 @@
   #hint { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); color: #fff; font-size: 12px; text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,.8); pointer-events: none; text-align: center; opacity: .9; transition: opacity .6s; }
   kbd { background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 0 5px; font: inherit; font-size: 11px; }
   #load { position: fixed; inset: 0; background: #0d0c07; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 50; transition: opacity .6s; }
-  #load h2 { margin: 0; letter-spacing: .25em; font-size: 34px; font-weight: 400; color: var(--acc); text-shadow: 0 0 14px rgba(255,212,0,.5); }
+  #load h2 { margin: 0; letter-spacing: .25em; font-size: min(34px, 7vw); white-space: nowrap; font-weight: 400; color: var(--acc); text-shadow: 0 0 14px rgba(255,212,0,.5); }
   #load p { margin: 0; color: var(--dim); }
   #bar { width: 240px; height: 3px; background: rgba(255,212,0,.15); border-radius: 3px; overflow: hidden; }
   #bar i { display: block; height: 100%; width: 10%; background: var(--acc); transition: width .3s; }
@@ -168,16 +168,16 @@
   #campus .cp-bbtns { display: flex; gap: 6px; flex: none; }
   @media (max-height: 640px) { #route { max-height: calc(100vh - 88px); z-index: 8; } }
   @media (max-width: 760px) { #route { width: auto; right: 12px; top: 112px; max-height: 45vh; } }
-  @media (max-width: 760px) { #search { width: 150px; } #brand small, #credit { display: none; } #hint { display: none; } }
+  @media (max-width: 800px) { #search { width: 150px; } #brand small, #credit { display: none; } #hint { display: none; } }
   /* phone: search on its own line; 16px text stops iPhones from zooming in while typing */
-  @media (max-width: 600px) { #brand { display: none; } #top { left: 12px; flex-wrap: wrap; } #searchWrap { flex: 1 0 100%; } #search { width: 100%; font-size: 16px; } #top > button { flex: 1; } #campusTab { top: 116px; } #campus { top: 116px; max-height: calc(100vh - 128px); } #route { top: 116px; } body:has(#route.on) #campusTab { display: none !important; } }
+  @media (max-width: 700px) { #brand { display: none; } #top { left: 12px; flex-wrap: wrap; } #searchWrap { flex: 1 0 100%; } #search { width: 100%; font-size: 16px; } #top > button { flex: 1; } #campusTab { top: 116px; } #campus { top: 116px; max-height: calc(100vh - 128px); } #route { top: 116px; } body:has(#route.on) #campusTab { display: none !important; } }
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
 <div id="labels"></div>
 
-<div id="brand" class="panel"><h1>TU CAMPUS<span>3D</span></h1><small id="stats">loading…</small></div>
+<div id="brand" class="panel"><h1>TUD CAMPUS<span>3D</span></h1><small id="stats">loading…</small></div>
 
 <div id="top" class="panel">
   <div id="searchWrap"><input id="search" placeholder="Find a room: APB 2031" autocomplete="off"><button id="searchX" title="Cancel search" aria-label="Cancel search">✕</button><div id="results"></div></div>
@@ -218,7 +218,7 @@
 <button id="uiRestore" class="chip on" title="Show the panels again (U)">Show UI</button>
 <div id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · Aerial imagery &amp; building register © <a href="https://www.geodaten.sachsen.de" target="_blank" rel="noopener">GeoSN</a>, dl-de/by-2-0</div>
 
-<div id="load"><h2>TU CAMPUS 3D</h2><div id="bar"><i></i></div><p id="loadMsg">Loading map data…</p></div>
+<div id="load"><h2>TUD CAMPUS 3D</h2><div id="bar"><i></i></div><p id="loadMsg">Loading map data…</p></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
