@@ -11,3 +11,6 @@ dist/
 # OS clutter
 .DS_Store
 Thumbs.db
+
+.vercel
+.env*
