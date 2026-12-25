@@ -5,7 +5,8 @@
   "description": "3D campus navigator for TU Dresden: find any room on a 3D map of Dresden",
   "type": "module",
   "scripts": {
-    "start": "node tools/serve.mjs"
+    "start": "node tools/serve.mjs",
+    "build": "node tools/build.mjs"
   },
   "dependencies": {
     "earcut": "^3.2.4",

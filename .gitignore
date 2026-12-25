@@ -1,6 +1,9 @@
 # dependencies (reinstalled with: npm install)
 node_modules/
 
+# the website built for hosting (made with: npm run build)
+dist/
+
 # local editor and tool settings (hidden folders), except GitHub's own
 .*/
 !.github/
