@@ -36,9 +36,10 @@
   #brand small { color: var(--dim); font-size: 11.5px; }
   #top { top: 12px; right: 12px; display: flex; gap: 8px; padding: 6px; align-items: center; }
   #searchWrap { position: relative; }
-  #search { width: 250px; background: rgba(255,212,0,.06); border: 1px solid var(--line); color: var(--txt); border-radius: 9px; padding: 8px 12px; font: inherit; outline: none; }
+  #search { width: 250px; background: rgba(255,212,0,.06); border: 1px solid var(--line); color: var(--txt); border-radius: 9px; padding: 8px 32px 8px 12px; font: inherit; outline: none; }
   #search:focus { border-color: var(--acc); }
-  #results { position: absolute; top: 40px; left: 0; right: 0; background: rgba(17,15,7,.97); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: none; z-index: 5; }
+  #searchX { display: none; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 4px 8px; border: 0; background: none; color: var(--acc); }
+  #results { position: absolute; top: 40px; left: 0; right: 0; background: rgba(17,15,7,.97); border: 1px solid var(--line); border-radius: 10px; overflow-y: auto; max-height: min(420px, 60vh); scrollbar-width: thin; scrollbar-color: var(--acc) transparent; display: none; z-index: 9; }
   #results div { padding: 7px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
   #results div:hover, #results div.sel { background: rgba(255,212,0,.2); }
   #results small { color: var(--dim); }
@@ -70,6 +71,7 @@
   /* ---- campus finder ---- */
   #campus { display: none; position: fixed; top: 62px; right: 12px; width: min(840px, calc(100vw - 340px)); max-height: calc(100vh - 74px); flex-direction: column; background: rgba(17,15,7,.97); border: 1px solid var(--line); border-radius: 14px; z-index: 7; overflow: hidden; box-shadow: 0 16px 50px rgba(0,0,0,.5); }
   #campus.plan { bottom: 64px; }
+  #campusTab { display: none; position: fixed; top: 74px; right: 0; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; border-radius: 12px 0 0 12px; border-right: 0; background: var(--acc); color: #111; font-weight: 700; padding: 9px 14px; z-index: 6; }
   #campus .cp-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--acc); color: #111; flex: none; }
   #campus .cp-head b { font-size: 16px; display: block; } #campus .cp-head small { color: #4a3d00; font-weight: 600; }
   #campus .cp-hbtn { display: flex; gap: 6px; }
@@ -133,7 +135,7 @@
   .plabel { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin: 4px 0 6px; }
   .chips.wrap { flex-wrap: wrap; overflow: visible; }
   #uiRestore { display: none; position: fixed; top: 12px; right: 12px; z-index: 30; }
-  body.noui #route, body.noui #brand, body.noui #top, body.noui #left, body.noui #drawer, body.noui #credit, body.noui #campus, body.noui #hint { display: none !important; }
+  body.noui #route, body.noui #brand, body.noui #top, body.noui #left, body.noui #drawer, body.noui #credit, body.noui #campus, body.noui #campusTab, body.noui #hint { display: none !important; }
   body.noui #uiRestore { display: block; }
   /* ---- spotlight on a searched building ---- */
   #labels .lbl { transition: opacity .5s; }
@@ -167,6 +169,8 @@
   @media (max-height: 640px) { #route { max-height: calc(100vh - 88px); z-index: 8; } }
   @media (max-width: 760px) { #route { width: auto; right: 12px; top: 112px; max-height: 45vh; } }
   @media (max-width: 760px) { #search { width: 150px; } #brand small, #credit { display: none; } #hint { display: none; } }
+  /* phone: search on its own line; 16px text stops iPhones from zooming in while typing */
+  @media (max-width: 600px) { #brand { display: none; } #top { left: 12px; flex-wrap: wrap; } #searchWrap { flex: 1 0 100%; } #search { width: 100%; font-size: 16px; } #top > button { flex: 1; } #campusTab { top: 116px; } #campus { top: 116px; max-height: calc(100vh - 128px); } #route { top: 116px; } body:has(#route.on) #campusTab { display: none !important; } }
 </style>
 </head>
 <body>
@@ -176,7 +180,7 @@
 <div id="brand" class="panel"><h1>TU CAMPUS<span>3D</span></h1><small id="stats">loading…</small></div>
 
 <div id="top" class="panel">
-  <div id="searchWrap"><input id="search" placeholder="Find a room: APB 2031" autocomplete="off"><div id="results"></div></div>
+  <div id="searchWrap"><input id="search" placeholder="Find a room: APB 2031" autocomplete="off"><button id="searchX" title="Cancel search" aria-label="Cancel search">✕</button><div id="results"></div></div>
   <button id="campusBtn" class="chip on" title="Find your classroom — TU Dresden Campus Navigator">Campus</button>
   <button id="shareBtn" title="Copy a link to this view">Share</button>
   <button id="menuBtn" title="Menu: season, weather, places, layers (M)"><i></i>Menu</button>
