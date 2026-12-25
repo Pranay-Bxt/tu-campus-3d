@@ -106,7 +106,8 @@ addEventListener('keydown', (e) => {
     if (route && route.picking) { route.setPicking(false); return; }
     if (route && route.stopPlay()) return;
     if (campus && campus.isOpen) { campus.close(); return; }
-    if (route && route.isOpen) route.close();
+    if (route && route.isOpen) { route.close(); return; }
+    cancelSearch();
   }
 });
 
@@ -137,7 +138,7 @@ function stepTween(dt) {
 }
 
 // ---------- labels, search, presets ----------
-let campus = null, floorStack = new FloorStack(scene), indoorView = new IndoorView(scene), lastCampus = null, route = null, lastRoom = null;
+let campus = null, floorStack = new FloorStack(scene), indoorView = new IndoorView(scene), lastCampus = null, route = null, lastRoom = null, shownRoom = null; // shownRoom: the room on the info card, for Share
 if (campusData) for (const b of campusData.buildings) { const [x, z] = project(b.points[0][0], b.points[0][1]); data.labels.push({ n: b.name.length > 30 ? b.name.slice(0, 29) + '…' : b.name, k: 'campus', id: b.id, x, z, p: 0 }); }
 const labels = new Labels($('#labels'), data.labels, camera, (l) => { if (l.k === 'campus' && campus) campus.open(l.id); else flyTo(l.x, l.z, l.k === 'district' ? 900 : 380); });
 const pipFlat = (x, z, r) => { let ins = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[i], az = r[i + 1], bx = r[j], bz = r[j + 1]; if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) ins = !ins; } return ins; };
@@ -179,7 +180,7 @@ function showCampusBuilding(b) {
   });
   const all = new Float32Array(parts.reduce((q, p) => q + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
   const H = Math.max(...rows.map((r) => r.h));
-  spot.show(all, rows.map((r) => r.ring), H); focusLabel(b.id); selected = true;
+  spot.show(all, rows.map((r) => r.ring), H); focusLabel(b.id); selected = true; setSearch(b.name);
   lastCampus = { b, rings: rows.map((r) => r.ring), H };
   $('#info').innerHTML = '<h3>' + esc(b.name) + ' (' + b.code + ')</h3><div class="sub">TU Dresden' + (b.address ? ' · ' + esc(b.address) : '') + '</div>'
     + '<div class="row"><span>Height</span><b>' + H.toFixed(1) + ' m</b></div><div class="row"><span>Parts</span><b>' + rows.length + '</b></div>';
@@ -229,6 +230,8 @@ async function showCampusFloor(b, floorId) {
   const r = floorStack.show(lastCampus.rings, lastCampus.H, levels.length ? levels : [0], sel, !(recs && recs.length));
   if (recs && recs.length && r) indoorView.show(recs, sel * r.floorHeight, r.floorHeight); else indoorView.clear();
   lastCampus.level = sel;
+  // back on the floor of the searched room: light it up again
+  if (shownRoom && shownRoom.id === b.id && shownRoom.level === sel) lastRoom = indoorView.focus(shownRoom.ref);
 }
 /** a room was chosen (search or click): highlight it and fly close */
 function focusRoom(ref) {
@@ -243,7 +246,9 @@ function noRoomInfo(b, lvl, ref, why = 'estimated') {
   selected = true;
   $('#info').innerHTML = '<h3>Room ' + esc(ref) + '</h3><div class="sub">' + esc(b.name) + ' (' + b.code + ') · Etage ' + lvl + '</div><div class="row"><span style="color:#e8c45a">' + (why === 'unplaced' ? 'Etage ' + lvl + ' is certain (from the TU floor plan), but the plan of this floor could not be lined up with the 3D building yet, so the room is not drawn. Find it on the official plan:' : 'Floor estimated from the room number. This room is not mapped in 3D yet; find it on the official plan.') + '</span></div>';
   const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<button class="chip on">Open floor plan (Etage ' + lvl + ')</button>'; r.firstChild.onclick = () => campus.openFloor(b.id, fid); $('#info').appendChild(r);
-  addDirections({ id: b.id, level: lvl, ref, unplaced: why === 'unplaced', estimated: why !== 'unplaced' });
+  shownRoom = { id: b.id, level: lvl, ref, unplaced: why === 'unplaced', estimated: why !== 'unplaced' };
+  setSearch(b.code + ' ' + ref);
+  addDirections(shownRoom);
 }
 function showRoomInfo(rec) {
   if (!lastCampus) return;
@@ -253,7 +258,8 @@ function showRoomInfo(rec) {
     + '<div class="row"><span style="color:var(--dim)">' + (b.navRooms ? 'Room outline: TU Dresden Campus Navigator (© TU Dresden)' : 'Mapped in OpenStreetMap') + '</span></div>';
   const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<button class="chip on">Open floor plan (Etage ' + lvl + ')</button>';
   r.firstChild.onclick = () => campus.openFloor(b.id, fid); $('#info').appendChild(r);
-  if (rec[1] || rec[2]) addDirections({ id: b.id, level: lvl, ref: rec[1] || rec[2] });
+  shownRoom = rec[1] || rec[2] ? { id: b.id, level: lvl, ref: rec[1] || rec[2] } : null;
+  if (shownRoom) { setSearch(b.code + ' ' + shownRoom.ref); addDirections(shownRoom); }
 }
 /** a "Directions" chip under the room card */
 function addDirections(r) {
@@ -272,7 +278,7 @@ function addCampusButton(ring) {
 // TU Dresden buildings: navy roofs + neon underglow
 const campusStyle = campusData ? styleCampus(scene, world, data, campusData, indoorData) : null;
 if (campusData) {
-  campus = new Campus(campusData, { show3D: showCampusBuilding, floor: showCampusFloor, room: (b, lvl, ref) => focusRoom(ref), noRoom: noRoomInfo, orient: orientCampus, closed: () => clearSelection(), directions: (b) => route && route.toBuilding(b) }, indoorData, roomIndex);
+  campus = new Campus(campusData, { show3D: showCampusBuilding, floor: showCampusFloor, room: (b, lvl, ref) => focusRoom(ref), noRoom: noRoomInfo, orient: orientCampus, look: (b) => (lastRoom ? flyTo(lastRoom.x, lastRoom.z, 75) : flyTo(...b.pts[0], 260)), directions: (b) => route && route.toBuilding(b) }, indoorData, roomIndex);
   $('#campusBtn').onclick = () => campus.toggle();
   // walking directions to any room or TU building
   route = new Route(scene, world, data, {
@@ -307,28 +313,47 @@ for (const [name, lat, lon, dist] of PRESETS) {
 }
 const KIND_NAME = { poi: 'Landmark', district: 'District', station: 'Station', stop: 'Tram stop', street: 'Street', campus: 'TU Dresden building', room: 'Room' };
 const search = $('#search'), results = $('#results');
+/** the search box says what is shown on the map; its ✕ cancels the search */
+function setSearch(text) { search.value = text; $('#searchX').style.display = text ? 'block' : 'none'; }
+/** the only way back to the normal map: closing the building window just minimises it */
+function cancelSearch() {
+  if (route) route.close();
+  if (campus) campus.reset();
+  clearSelection(); lastCampus = null; setSearch(''); hits = []; renderHits();
+}
+$('#searchX').onclick = () => { cancelSearch(); search.focus(); };
 let hits = [], sel = 0;
 function renderHits() {
   results.innerHTML = '';
   hits.forEach((h, i) => {
     const d = document.createElement('div');
     if (i === sel) d.className = 'sel';
-    d.innerHTML = `<span></span><small>${KIND_NAME[h.k]}</small>`;
+    d.innerHTML = `<span></span><small>${h.room ? 'Etage ' + h.room.level : KIND_NAME[h.k]}</small>`;
     d.firstChild.textContent = h.n;
     d.onmousedown = (e) => { e.preventDefault(); go(h); };
     results.appendChild(d);
   });
   results.style.display = hits.length ? 'block' : 'none';
+  if (hits.length) results.children[sel].scrollIntoView({ block: 'nearest' });
 }
-function go(h) { if (h.k === 'room' && campus) { search.blur(); results.style.display = 'none'; campus.selectRoom(h.room); return; } if (h.k === 'campus' && campus) { search.blur(); results.style.display = 'none'; campus.open(h.id); return; } flyTo(h.x, h.z, h.k === 'district' ? 900 : h.k === 'street' ? 420 : 340); search.blur(); results.style.display = 'none'; setInfoPlace(h); }
+function go(h) {
+  search.blur(); results.style.display = 'none';
+  if (h.k === 'room') campus.selectRoom(h.room);
+  else if (h.k === 'campus') { campus.open(h.id); campus.close(); }
+  else { cancelSearch(); setSearch(h.n); flyTo(h.x, h.z, h.k === 'district' ? 900 : h.k === 'street' ? 420 : 340); setInfoPlace(h); }
+}
+search.addEventListener('focus', () => search.select()); // typing starts a new search
+results.addEventListener('mousedown', (e) => e.preventDefault()); // scrolling the list keeps it open
 search.addEventListener('input', () => {
   const q = search.value.trim().toLowerCase();
-  if (!q) { hits = []; renderHits(); return; }
-  const starts = [], has = [];
-  for (const l of data.labels) { const n = l.n.toLowerCase(); if (n.startsWith(q)) starts.push(l); else if (n.includes(q)) has.push(l); }
+  if (!q) { cancelSearch(); return; }
+  $('#searchX').style.display = 'block';
   const rank = (a, b) => a.p - b.p || a.n.length - b.n.length;
-  const roomHits = campus ? campus.searchRooms(q).slice(0, 4).map((r) => ({ n: campus.byId(r.id).code + ' ' + r.ref, k: 'room', room: r, p: -1 })) : [];
-  hits = roomHits.concat(starts.sort(rank), has.sort(rank)).slice(0, 8); sel = 0; renderHits();
+  const byCode = q.length < 2 || !campus ? [] : data.labels.filter((l) => l.k === 'campus' && l.id.startsWith(q)).map((l) => ({ ...l, n: campus.byId(l.id).name + ' (' + campus.byId(l.id).code + ')' }));
+  const starts = [], has = [];
+  for (const l of data.labels) { const n = l.n.toLowerCase(); if (byCode.some((b) => b.id === l.id && l.k === 'campus')) continue; if (n.startsWith(q)) starts.push(l); else if (n.includes(q)) has.push(l); }
+  const roomHits = campus ? campus.searchRooms(q, null, 60).map((r) => ({ n: campus.byId(r.id).code + ' ' + r.ref, k: 'room', room: r })) : [];
+  hits = byCode.concat(roomHits, starts.sort(rank).concat(has.sort(rank)).slice(0, 8)); sel = 0; renderHits();
 });
 search.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { sel = Math.min(hits.length - 1, sel + 1); renderHits(); e.preventDefault(); }
@@ -341,7 +366,7 @@ search.addEventListener('blur', () => setTimeout(() => (results.style.display = 
 // ---------- inspector ----------
 const ray = new THREE.Raycaster();
 let highlight = null, selected = false;
-function clearSelection() { if (highlight) { scene.remove(highlight); highlight.geometry.dispose(); highlight = null; } selected = false; floorStack.clear(); indoorView.clear(); spot.clear(); focusLabel(null); lastRoom = null; }
+function clearSelection() { if (highlight) { scene.remove(highlight); highlight.geometry.dispose(); highlight = null; } selected = false; floorStack.clear(); indoorView.clear(); spot.clear(); focusLabel(null); lastRoom = shownRoom = null; }
 /** while a building is in the spotlight, the other labels fade and its own label glows */
 function focusLabel(id) {
   document.body.classList.toggle('spot', !!id);
@@ -361,7 +386,8 @@ function pick(cx, cy) {
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
   const hit = world.bGroup.visible ? ray.intersectObjects(world.bGroup.children, false)[0] : null;
-  if (indoorView.active) { const rec = indoorView.pick(ray); if (rec) { indoorView.focus(rec[1] || rec[2]); showRoomInfo(rec); return; } }
+  if (indoorView.active) { const rec = indoorView.pick(ray); if (rec) { lastRoom = indoorView.focus(rec[1] || rec[2]); showRoomInfo(rec); return; } }
+  if (campus && campus.b) return; // a searched building or room stays until the search is cancelled
   clearSelection();
   if (!hit) return;
   const { idxs, triStart: ts, totalH, src: hitSrc } = hit.object.userData;
@@ -471,7 +497,7 @@ $('#uiBtn').onclick = toggleUI; $('#uiRestore').onclick = toggleUI;
 $$('[data-layer]').forEach((c) => c.addEventListener('change', () => {
   const on = c.checked;
   switch (c.dataset.layer) {
-    case 'buildings': world.bGroup.visible = on; if (!on) clearSelection(); break;
+    case 'buildings': world.bGroup.visible = on; if (!on) cancelSearch(); break;
     case 'roads': Object.values(world.roadMeshes).forEach((m) => (m.visible = on)); world.bridges.visible = on; break;
     case 'trees': world.treeGroup.visible = on; break;
     case 'labels': labels.setEnabled(on); break;
@@ -483,6 +509,7 @@ $$('[data-layer]').forEach((c) => c.addEventListener('change', () => {
   }
 }));
 function viewHash() {
+  if (shownRoom) return '#' + new URLSearchParams({ room: shownRoom.id.toUpperCase() + '-' + shownRoom.ref, floor: shownRoom.level });
   const [lat, lon] = unproject(controls.target.x, controls.target.z);
   const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
   return `#c=${lat.toFixed(5)},${lon.toFixed(5)},${Math.round(s.radius)},${Math.round(s.phi * 57.2958)},${Math.round(s.theta * 57.2958)}&s=${season}`;
@@ -505,6 +532,19 @@ $('#shareBtn').onclick = async () => {
   camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));
   if (SEASON_DATE[h.get('s')]) season = h.get('s');
 })();
+
+/** a room link, e.g. #room=APB-2031 or #room=APB-2031&floor=2: show that room */
+async function openRoomLink() {
+  const h = new URLSearchParams(location.hash.slice(1)), link = h.get('room');
+  if (!link || !campus) return;
+  const [, code, ref] = link.trim().match(/^([^\s-]+)[\s-]+(.+)$/) || [];
+  const room = code && campus.findRoom(code, ref, h.get('floor'));
+  if (route) route.close();
+  if (room) { await campus.selectRoom(room); return; }
+  cancelSearch(); selected = true;
+  $('#info').innerHTML = '<h3>Room not found</h3><div class="sub">There is no room “' + esc(link) + '” on this map. Check the link, or search for the room at the top.</div>';
+}
+addEventListener('hashchange', openRoomLink); // a link pasted into an open tab
 
 // ---------- loop ----------
 let vw = 0, vh = 0;
@@ -534,9 +574,6 @@ function frame() {
   people.update(dt, focus.x, focus.z, camera.position.y);
   leaves.update(dt, focus.x, focus.z, camera.position.y);
   camera.near = clamp(camera.position.y * 0.03, 1, 30);
-  // keep the 3D building visible beside the campus panel by shifting the view left
-  const shift = campus && vw > 0 && campus.panelWidth() < vw * 0.8 ? campus.panelWidth() / 2 : 0;
-  if (shift > 0) camera.setViewOffset(vw, vh, shift, 0, vw, vh); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
   camera.updateProjectionMatrix();
   boundary.update(time, dt, camera.position);
   if (campusStyle) campusStyle.update(time, env.nightF, spot.k);
@@ -551,6 +588,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 progress(100, 'Ready');
+openRoomLink();
 requestAnimationFrame(frame);
 setTimeout(() => { $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 700); showHint(); }, 150);
 window.__app = { scene, camera, controls, renderer, world, env, people, leaves, labels, spot, indoorView, campus, route, flyTo, setSeason }; // for debugging in the console

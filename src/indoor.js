@@ -23,12 +23,12 @@ function pill(text, on) {
 
 export class IndoorView {
   constructor(scene) { this.group = new THREE.Group(); scene.add(this.group); this.active = false; this.recs = []; this.tex = new Map(); this.focusG = null; this.beamT = { value: 0 }; }
-  /** pulse the searched room */
+  /** the searched room blinks for as long as it is shown */
   update(time, night) {
     this.beamT.value = time;
     if (!this.focusG) return;
     const p = 0.5 + 0.5 * Math.sin(time * 3.4), b = 0.8 + 0.3 * p - night * 0.15;
-    this.focusG.traverse((o) => { if (o.userData.pulse) { o.material.color.setRGB(0.03 * b, 0.85 * b, 0.3 * b); o.material.opacity = 0.82 + 0.16 * p; } });
+    this.focusG.traverse((o) => { if (o.userData.pulse) { o.material.color.setRGB(0.03 * b, 0.85 * b, 0.3 * b); o.material.opacity = 0.4 + 0.58 * p; } });
   }
   label(text, on) { const k = (on ? '*' : '') + text; let t = this.tex.get(k); if (!t) this.tex.set(k, (t = pill(text, on))); return t; }
   clear() {

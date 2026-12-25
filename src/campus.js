@@ -11,7 +11,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Campus {
   /**
    * hooks.show3D(building) -> { height }; hooks.floor(building, floorId) -> Promise; hooks.room(building, level, ref);
-   * hooks.noRoom(building, level, ref); hooks.orient(building, step) -> Promise<{k, n}>; hooks.closed(); hooks.directions(building)
+   * hooks.noRoom(building, level, ref); hooks.orient(building, step) -> Promise<{k, n}>; hooks.look(building): fly there; hooks.directions(building)
    */
   constructor(data, hooks, indoor, roomIndex) {
     this.data = data; this.hooks = hooks; this.indoor = (indoor && indoor.levels) || {};
@@ -39,7 +39,7 @@ export class Campus {
     this.el.innerHTML = `
       <div class="cp-head">
         <div><b>Find your classroom</b><small>TU Dresden · ${withRooms} of ${data.buildings.length} buildings with rooms in 3D</small></div>
-        <div class="cp-hbtn"><button class="cp-planbtn" title="Official Campus Navigator floor plan">Floor plan</button><button class="cp-x" title="Close (Esc)">✕</button></div>
+        <div class="cp-hbtn"><button class="cp-planbtn" title="Official Campus Navigator floor plan">Floor plan</button><button class="cp-x" title="Minimise (Esc): the room stays on the map" aria-label="Minimise">–</button></div>
       </div>
       <div class="cp-main">
         <div class="cp-left">
@@ -64,12 +64,15 @@ export class Campus {
         <p class="cp-note">Live from <a href="${BASE}" target="_blank" rel="noopener">navigator.tu-dresden.de</a> (© TU Dresden). If it stays blank, your browser blocks embedded pages: use “Open in new tab”.</p>
       </div>`;
     document.body.appendChild(this.el);
+    // what is left of the window while it is minimised
+    this.mini = document.createElement('button'); this.mini.id = 'campusTab'; this.mini.title = 'Open the building window again'; this.mini.onclick = () => this.open();
+    document.body.appendChild(this.mini);
     const q = (s) => this.el.querySelector(s);
     this.q = q;
     q('.cp-x').onclick = () => this.close();
     q('.cp-planbtn').onclick = () => this.showPlan(!this.planOpen);
     q('.cp-planclose').onclick = () => this.showPlan(false);
-    q('.cp-3d').onclick = () => this.b && this.hooks.show3D(this.b);
+    q('.cp-3d').onclick = () => { if (this.b) { this.close(); this.hooks.look(this.b); } };
     q('.cp-dir').onclick = () => this.b && this.hooks.directions && this.hooks.directions(this.b);
     this.el.querySelectorAll('.cp-tabs button[data-t]').forEach((b) => (b.onclick = () => this.setTab(b.dataset.t)));
     const grid = q('.cp-grid');
@@ -98,7 +101,6 @@ export class Campus {
     if (!ring || ring.length < 6) return null;
     return this.data.buildings.find((b) => b.pts.some(([x, z]) => pip(x, z, ring))) || null;
   }
-  panelWidth() { return this.isOpen ? this.el.offsetWidth : 0; }
 
   /** the A–Z building grid (3 rows, scrolls sideways) */
   renderList() {
@@ -118,19 +120,31 @@ export class Campus {
   renderScope() {
     this.q('.cp-scope').textContent = this.b ? `Searching in ${this.b.name} (${this.b.code}). Type a code first, e.g. "WIL A222", to search another building.` : 'Type a room number with its building code, e.g. "APB 2031" or "WIL A222".';
   }
+  /** show the window, or only its tab while it is minimised */
+  setOpen(on) {
+    this.isOpen = on; this.el.style.display = on ? 'flex' : 'none';
+    this.mini.style.display = !on && this.b ? 'block' : 'none';
+    this.mini.textContent = this.b ? '‹ ' + this.b.name : '';
+  }
   open(id) {
-    this.isOpen = true; this.el.style.display = 'flex';
-    const b = id ? this.byId(id) : this.b;
-    if (b) { this.letter = letterOf(b.name); this.select(b); this.scrollToCard(); } else this.renderList();
+    this.setOpen(true);
+    if (id) { const b = this.byId(id); this.letter = letterOf(b.name); this.select(b); }
+    this.scrollToCard();
     this.q('.cp-rsearch').focus({ preventScroll: true });
   }
-  /** keep = true: hide the panel but leave the building, floor and room shown in 3D (e.g. for directions) */
-  close(keep = false) { if (!this.isOpen) return; this.isOpen = false; this.el.style.display = 'none'; this.showPlan(false); if (!keep && this.hooks.closed) this.hooks.closed(); }
+  /** minimise the window; the building, floor and room stay in 3D until the search is cancelled (reset) */
+  close() { this.setOpen(false); }
   toggle() { this.isOpen ? this.close() : this.open(); }
+  /** forget the building and hide the window */
+  reset() {
+    this.tok = {}; this.b = this.floor = null; this.letter = 'all'; this.el.classList.remove('has-b');
+    this.q('.cp-rsearch').value = ''; this.q('.cp-rres').innerHTML = '';
+    this.showPlan(false); this.setOpen(false); this.renderList(); this.renderScope();
+  }
   scrollToCard() { const c = this.q('.cp-card.on'), g = this.q('.cp-grid'); if (c) g.scrollLeft = c.offsetLeft - g.offsetLeft - 4; }
 
   select(b, floorId) {
-    this.b = b;
+    this.tok = {}; this.b = b; this.setOpen(this.isOpen);
     this.el.classList.add('has-b');
     this.q('.cp-b h3').textContent = `${b.name} (${b.code})`;
     this.q('.cp-addr').textContent = b.address || '';
@@ -171,34 +185,46 @@ export class Campus {
   markFloor() { this.q('.cp-floors').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.f === this.floor)); }
 
   /**
-   * room search, e.g. "WIL A222", "wil/a222", "APB 2031" or just "2031" (then inside the selected building first).
+   * live room search on what has been typed so far, best match first: "apbe", "APB E0", "apb 023", or without a building
+   * "E023" / "023" (then inside scopeId first). Letter and digits may be swapped ("apb0e" finds "APB E0…").
    * Willers-Bau rooms that are not mapped still get their floor from the number (C103 -> Etage 0, A222 -> Etage 1).
    */
-  searchRooms(text, scopeId = null) {
+  searchRooms(text, scopeId = null, limit = 14) {
     const norm = (v) => v.toLowerCase().replace(/[\s/_.\-]/g, '');
-    const parts = text.trim().toLowerCase().split(/[\s/]+/).filter(Boolean);
-    let only = null, rest = norm(parts.join('')), explicit = false;
-    if (parts.length >= 2 && this.byId(parts[0])) { only = parts[0]; rest = norm(parts.slice(1).join('')); explicit = true; }
-    else if (parts.length === 1 && parts[0].length >= 5 && this.byId(parts[0].slice(0, 3))) { only = parts[0].slice(0, 3); rest = norm(parts[0].slice(3)); explicit = true; }
-    if (!only && scopeId) only = scopeId;
-    if (rest.length < 2) return [];
-    const out = [];
+    const q = norm(text), code = q.slice(0, 3); // all building codes have 3 characters
+    if (q.length < 2) return [];
+    // inside a building, "A51" may be a room as well as a building code: there a code needs a space or more characters
+    const coded = this.byId(code) && (!scopeId || q.length >= 5 || /^\s*[^\s/]{3}[\s/]/.test(text)) ? code : null;
+    const rate = (ref, name, want) => (ref === want ? 0 : ref.startsWith(want) ? 1 : want.length >= 2 && (ref.includes(want) || name.includes(want)) ? 2 : 9);
+    const found = new Map();
     for (const [id, levels] of Object.entries(this.roomRefs)) {
-      if (only && id !== only) continue;
       for (const [lv, refs] of Object.entries(levels)) for (const [rawRef, rawName, flag] of refs) {
-        const ref = norm(rawRef), nm = norm(rawName || '');
-        if (ref === rest || (rest.length >= 3 && ref.includes(rest)) || (nm && nm.includes(rest))) out.push({ id, level: +lv, ref: rawRef || rawName, name: rawRef ? rawName : '', score: ref === rest ? 0 : ref.startsWith(rest) ? 1 : 2, unplaced: flag === 'u' });
+        const ref = norm(rawRef), name = norm(rawName || '');
+        const score = Math.min(id === coded ? rate(ref, name, q.slice(3)) : 9, !scopeId || id === scopeId ? rate(ref, name, q) + (coded ? 3 : 0) : 9);
+        const key = id + '|' + lv + '|' + (rawRef || rawName);
+        if (score < 9 && !found.has(key)) found.set(key, { id, level: +lv, ref: rawRef || rawName, name: rawRef ? rawName : '', score, unplaced: flag === 'u' });
       }
     }
-    const seen = new Set();
-    const res = out.filter((r) => { const k = r.id + r.level + r.ref; return seen.has(k) ? false : (seen.add(k), true); }).sort((p, q) => p.score - q.score || p.ref.localeCompare(q.ref)).slice(0, 14);
-    const m = rest.match(/^([abc])(\d)(\d\d)([a-z]?)$/);
-    if (!res.some((r) => r.score === 0) && only === 'wil' && m && +m[2] >= 1 && +m[2] <= 4) {
-      res.unshift({ id: 'wil', level: +m[2] - 1, ref: (m[1] + m[2] + m[3] + m[4]).toUpperCase(), name: '', score: 0, estimated: true });
+    const res = [...found.values()].sort((a, b) => a.score - b.score || a.ref.localeCompare(b.ref, 'de', { numeric: true })).slice(0, limit);
+    const m = (coded === 'wil' ? q.slice(3) : !coded && scopeId === 'wil' ? q : '').match(/^([abc])(\d)(\d\d)([a-z]?)$/);
+    if (m && !res.some((r) => r.score === 0) && +m[2] >= 1 && +m[2] <= 4) {
+      res.unshift({ id: 'wil', level: +m[2] - 1, ref: m[0].toUpperCase(), name: '', score: 0, estimated: true });
     }
-    // nothing in the selected building: search everywhere
-    if (!res.length && only && !explicit) return this.searchRooms(text, null);
-    return res;
+    if (res.length) return res;
+    if (scopeId) return this.searchRooms(text, null, limit); // nothing in the selected building: search everywhere
+    const swapped = q.replace(/(\d+)([a-z])$/, '$2$1');
+    return swapped === q ? [] : this.searchRooms(swapped, null, limit);
+  }
+  /** the exact room behind a link ("APB", "2031", floor or null), or null; unlike the search it never returns a similar room */
+  findRoom(code, ref, level) {
+    const id = code.toLowerCase(), want = ref.toLowerCase();
+    if (!this.byId(id)) return null;
+    for (const [lv, refs] of Object.entries(this.roomRefs[id] || {})) {
+      if (level !== null && +lv !== +level) continue;
+      const r = refs.find(([number, name]) => (number || name).toLowerCase() === want);
+      if (r) return { id, level: +lv, ref: r[0] || r[1], unplaced: r[2] === 'u' };
+    }
+    return this.searchRooms(id + ' ' + ref).find((r) => r.estimated) || null;
   }
   renderRooms() {
     const box = this.q('.cp-rres'); box.innerHTML = '';
@@ -214,15 +240,16 @@ export class Campus {
   }
   selectRoom(r) {
     const b = this.byId(r.id), fid = r.level < 0 ? String(r.level) : String(r.level).padStart(2, '0');
-    this.isOpen = true; this.el.style.display = 'flex';
+    this.isOpen = false; // the window lies on top of the map: leave only its tab, so the room is in view
     this.letter = letterOf(b.name);
-    return Promise.resolve(this.select(b, fid)).then(() => {
-      this.scrollToCard();
+    const done = this.select(b, fid), tok = this.tok;
+    return Promise.resolve(done).then(() => {
+      if (tok !== this.tok) return; // another building was chosen, or the search cancelled, meanwhile
       if (r.estimated || r.unplaced) this.hooks.noRoom && this.hooks.noRoom(b, r.level, r.ref, r.unplaced ? 'unplaced' : 'estimated'); else this.hooks.room && this.hooks.room(b, r.level, r.ref || r.name);
     });
   }
   /** open the panel on a building and floor, with the official floor plan showing */
-  openFloor(id, floorId) { this.isOpen = true; this.el.style.display = 'flex'; this.select(this.byId(id), floorId); this.showPlan(true); }
+  openFloor(id, floorId) { this.isOpen = true; this.select(this.byId(id), floorId); this.showPlan(true); }
 
   showPlan(on) {
     this.planOpen = on;

@@ -389,7 +389,6 @@ export class Route {
     this.q('.rt-to').innerHTML = '<b>' + esc(b.code + ' ' + r.ref) + '</b><small>' + esc(b.name) + ' · Etage ' + r.level + '</small>';
     this.busy();
     await this.h.showRoom(r);
-    this.h.campus.close(true); // the route needs the space; the room stays highlighted
     if (this.dest && this.dest.r === r) this.compute();
   }
   async toBuilding(b) {
@@ -397,7 +396,7 @@ export class Route {
     this.q('.rt-to').innerHTML = '<b>' + esc(b.name) + '</b><small>TU Dresden · ' + esc(b.code) + '</small>';
     this.busy();
     await this.h.showBuilding(b);
-    this.h.campus.close(true);
+    this.h.campus.close(); // the route needs the space; the building stays highlighted
     if (this.dest && this.dest.b === b && !this.dest.r) this.compute();
   }
   ensureFrom() { if (!this.from) { const [x, z] = this.h.here(); this.from = { label: 'the centre of your view', x, z }; } this.noteFrom(); }
@@ -416,7 +415,8 @@ export class Route {
   compute() {
     if (!this.dest || !this.from) return;
     this.busy();
-    setTimeout(() => this.computeNow(), 20); // let the panel paint "Finding the way…" (the first run builds the network)
+    // let the panel paint "Finding the way…" first (the first run builds the network); closed meanwhile: nothing to do
+    setTimeout(() => { if (this.dest && this.from) this.computeNow(); }, 20);
   }
   computeNow() {
     const G = this.graph(), d = this.dest, b = d.b;
